@@ -22,11 +22,16 @@ export const aiLabelsSchema = z.strictObject({
   water_colour: z.enum(WATER_COLOURS),
   foam: z.enum(FOAM_LEVELS),
   // true, false or "cannot_tell". Compare with ===, because "cannot_tell" is truthy.
-  outlet_visible: z.union([z.boolean(), z.literal("cannot_tell")]),
+  // z.enum and not z.literal: Gemini's schema rules list "enum" but not "const".
+  outlet_visible: z.union([z.boolean(), z.enum(["cannot_tell"])]),
   people_visible: z.boolean(),
   // The model's own guess. Show it as a word, never as a percentage.
   confidence: z.enum(CONFIDENCE_LEVELS),
-  reason: z.string().min(1).max(500),
+  reason: z
+    .string()
+    .min(1)
+    .max(500)
+    .describe("One short sentence about what is visible"),
 });
 
 export type WaterColour = (typeof WATER_COLOURS)[number];
