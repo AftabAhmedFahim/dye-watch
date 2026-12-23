@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Shared colours. Use them as bg-paper, text-ink, border-line and so on. */
+@theme {
+  --color-paper: #f3f5f4;
+  --color-ink: #17211f;
+  --color-muted: #52605c;
+  --color-line: #ccd5d2;
+  --color-river: #1d655c;
+  --color-alert: #b42a45;
+  --color-demo: #ffd84d;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-river);
+  outline-offset: 2px;
+}
