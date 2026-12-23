@@ -10,7 +10,7 @@ There are two separate paths. They meet only on the map page.
 flowchart LR
   subgraph photo["Photo path"]
     P["Resident's phone"] --> A["App server<br/>Next.js routes"]
-    A <--> G["Gemini Flash"]
+    A <--> G["Gemini Flash-Lite"]
     A --> D[("Supabase<br/>Postgres + private storage")]
     D <--> R{"Review screen<br/>person approves"}
   end
@@ -33,7 +33,7 @@ flowchart LR
 | Web app and API | Next.js (App Router), TypeScript, Tailwind CSS | Use the current stable version |
 | Map | Leaflet + OpenStreetMap tiles | Load it only in the browser. Show "© OpenStreetMap contributors". |
 | Database, storage, login | Supabase | The free plan pauses after 1 week without activity. Open the project weekly until the final. |
-| Photo check | Gemini API | Set the model in `GEMINI_MODEL`. Start with `gemini-3.8-flash` and check that it's still current. |
+| Photo check | Gemini API | Set the model in `GEMINI_MODEL`. We use `gemini-3.5-flash-lite`. Don't change it after the accuracy test. |
 | Image cleaning | `sharp` | Resizes and removes EXIF |
 | Input checks | `zod` | For form data and for Gemini's answer |
 | Satellite script | Python 3.11+, `pystac-client`, `planetary-computer`, `rasterio`, `numpy`, `scipy` | Runs on a laptop, not on Vercel |
