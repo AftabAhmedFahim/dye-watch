@@ -51,7 +51,7 @@ export function RiverColourChart({ data }: { data: RiverColour | null }) {
   return (
     <div className="rounded border border-line bg-white p-4 sm:p-6">
       <p className="max-w-prose text-sm">
-        The river&apos;s color changed over the season. This shows colour, not a
+        The river&apos;s colour changed over the season. This shows colour, not a
         chemical measurement or a source.
       </p>
       <div className="mt-4 h-72 w-full sm:h-80">

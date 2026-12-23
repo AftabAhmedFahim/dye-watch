@@ -1,69 +1,69 @@
 {
   "stretch": "Buriganga, Postogola to Pagla",
-  "made_at": "2026-12-23T18:59:59.430323Z",
+  "made_at": "2026-12-23T19:45:01.315481Z",
   "credit": "Contains modified Copernicus Sentinel data 2026",
   "points": [
     {
       "date": "2026-10-12",
       "status": "used",
       "kept": 0.867,
-      "ratio": 1.217,
+      "ratio": 1.233,
       "upstream": 1.187
     },
     {
       "date": "2026-10-27",
       "status": "used",
       "kept": 0.996,
-      "ratio": 1.205,
+      "ratio": 1.177,
       "upstream": 1.186
     },
     {
       "date": "2026-11-06",
       "status": "used",
       "kept": 0.917,
-      "ratio": 1.179,
+      "ratio": 1.148,
       "upstream": 1.172
     },
     {
       "date": "2026-11-11",
       "status": "used",
       "kept": 0.998,
-      "ratio": 1.21,
+      "ratio": 1.213,
       "upstream": 1.233
     },
     {
       "date": "2026-11-13",
       "status": "used",
       "kept": 0.997,
-      "ratio": 1.214,
+      "ratio": 1.198,
       "upstream": 1.202
     },
     {
       "date": "2026-11-26",
       "status": "used",
       "kept": 0.932,
-      "ratio": 1.11,
+      "ratio": 1.087,
       "upstream": 1.082
     },
     {
       "date": "2026-12-01",
       "status": "used",
       "kept": 0.999,
-      "ratio": 1.113,
+      "ratio": 1.102,
       "upstream": 1.1
     },
     {
       "date": "2026-12-03",
       "status": "used",
       "kept": 0.943,
-      "ratio": 1.086,
+      "ratio": 1.068,
       "upstream": 1.084
     },
     {
       "date": "2026-12-06",
       "status": "used",
       "kept": 0.996,
-      "ratio": 1.011,
+      "ratio": 1.027,
       "upstream": 1.029
     },
     {
@@ -78,17 +78,17 @@
       "date": "2026-12-16",
       "status": "used",
       "kept": 0.997,
-      "ratio": 1.035,
+      "ratio": 1.031,
       "upstream": 1.035
     },
     {
       "date": "2026-12-21",
       "status": "used",
       "kept": 0.997,
-      "ratio": 0.99,
+      "ratio": 0.972,
       "upstream": 0.963,
       "check_sections": [
-        8
+        3
       ]
     }
   ]

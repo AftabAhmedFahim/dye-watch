@@ -1,6 +1,6 @@
 Images found: 12
 Used: 11
 Rejected: 1
-Factory stretch: 2026-10-12 1.217; 2026-12-21 0.990
+Factory stretch: 2026-10-12 1.233; 2026-12-21 0.972
 Upstream: 2026-10-12 1.187; 2026-12-21 0.963
 Contains modified Copernicus Sentinel data 2026
