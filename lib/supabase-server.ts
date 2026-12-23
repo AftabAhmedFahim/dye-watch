@@ -1,6 +1,9 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
+/** Private. Photos leave it only through short-lived signed links. */
+export const PHOTO_BUCKET = "report-photos";
+
 /**
  * Database and storage client for server code.
  * Its key skips all access rules, so check the login yourself before you use it
