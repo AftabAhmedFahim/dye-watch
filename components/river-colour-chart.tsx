@@ -56,7 +56,7 @@ export function RiverColourChart({ data }: { data: RiverColour | null }) {
       </p>
       <div className="mt-4 h-72 w-full sm:h-80">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data.points} margin={{ top: 12, right: 12, bottom: 4, left: -18 }}>
+          <LineChart data={data.points} margin={{ top: 12, right: 12, bottom: 4, left: 4 }}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
