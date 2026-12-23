@@ -9,11 +9,14 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, TypeVar
 
+import matplotlib
 import numpy as np
 import planetary_computer
 import rasterio
@@ -21,6 +24,9 @@ from pystac_client import Client
 from rasterio.features import rasterize, shapes
 from rasterio.warp import transform_bounds, transform_geom
 from scipy import ndimage
+
+matplotlib.use("Agg")
+from matplotlib import pyplot as plt
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
@@ -32,6 +38,7 @@ BBOX = (90.40, 23.64, 90.47, 23.70)
 START = "2026-10-01"
 CLEAR_OUTLINE_DATE = "2026-12-16"
 CREDIT = "Contains modified Copernicus Sentinel data 2026"
+TILE = "46QBM"
 
 # Postogola to Pagla, plus a comparable water strip immediately upstream.
 STRETCH = ((90.421, 23.688), (90.447, 23.648))
@@ -55,6 +62,15 @@ def retry(action: Callable[[], T], what: str, attempts: int = 4) -> T:
     raise RuntimeError(f"{what} failed after {attempts} attempts") from last_error
 
 
+def item_tile(item: Any) -> str | None:
+    """Planetary Computer omits s2:mgrs_tile on some current items."""
+    property_tile = item.properties.get("s2:mgrs_tile")
+    if property_tile:
+        return property_tile
+    match = re.search(r"_T(\d{2}[A-Z]{3})_", item.id)
+    return match.group(1) if match else None
+
+
 def search_items() -> list[Any]:
     """Find the low-listed-cloud Sentinel-2 scenes requested in the brief."""
     today = date.today().isoformat()
@@ -69,6 +85,8 @@ def search_items() -> list[Any]:
 
     by_day: dict[str, Any] = {}
     for item in retry(search, "STAC search"):
+        if item_tile(item) != TILE:
+            continue
         day = item.datetime.date().isoformat()
         if day not in by_day or item.properties.get("eo:cloud_cover", 100) < by_day[day].properties.get("eo:cloud_cover", 100):
             by_day[day] = item
@@ -83,17 +101,15 @@ def reflectance(values: np.ndarray) -> np.ndarray:
 def read_box(item: Any) -> tuple[dict[str, np.ndarray], Any]:
     """Read and cache B02/B03/B04/B08 for BBOX, never a full image."""
     day = item.datetime.date().isoformat()
-    cached = CACHE / f"{day}.npz"
+    tile = item_tile(item) or TILE
+    cached = CACHE / f"{day}-{tile}.npz"
     if cached.exists():
         loaded = np.load(cached)
         return ({band: loaded[band] for band in ("b02", "b03", "b04", "b08")}, rasterio.Affine(*loaded["transform"]))
 
     CACHE.mkdir(parents=True, exist_ok=True)
     signed = planetary_computer.sign(item)
-    arrays: dict[str, np.ndarray] = {}
-    output_shape: tuple[int, int] | None = None
-    output_transform: Any = None
-    for band in ("b02", "b03", "b04", "b08"):
+    def fetch_band(band: str) -> tuple[str, np.ndarray, Any]:
         href = signed.assets[band.upper()].href
 
         def read_band() -> tuple[np.ndarray, Any]:
@@ -105,7 +121,17 @@ def read_box(item: Any) -> tuple[dict[str, np.ndarray], Any]:
                     return dataset.read(1, window=window, boundless=True, fill_value=0), dataset.window_transform(window)
 
         data, transform = retry(read_band, f"{day} {band} window")
-        arrays[band] = reflectance(data)
+        return band, reflectance(data), transform
+
+    # Bands are independent HTTP range reads; concurrency reduces wait time without
+    # expanding the requested area or downloading a complete image.
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        fetched = list(executor.map(fetch_band, ("b02", "b03", "b04", "b08")))
+    arrays: dict[str, np.ndarray] = {}
+    output_shape: tuple[int, int] | None = None
+    output_transform: Any = None
+    for band, data, transform in fetched:
+        arrays[band] = data
         if output_shape is None:
             output_shape, output_transform = data.shape, transform
         elif data.shape != output_shape:
@@ -206,6 +232,59 @@ def compare_reference(points: list[dict[str, Any]]) -> None:
                 print("  investigate: full-resolution window differs from the 8-bit export by more than 0.03")
 
 
+def save_matching_view(day: str, item: Any) -> None:
+    """Save a true-colour view on the common fixed brightness scale for slides."""
+    values, _ = read_box(item)
+    image = np.clip(np.stack([values["b04"], values["b03"], values["b02"]], axis=-1) / 0.20, 0, 1)
+    filename = ROOT / "output" / f"river_view_{day}.png"
+    with rasterio.open(filename, "w", driver="PNG", height=image.shape[0], width=image.shape[1], count=3, dtype="uint8") as png:
+        png.write(np.moveaxis((image * 255).astype(np.uint8), -1, 0))
+
+
+def save_slide_chart(points: list[dict[str, Any]]) -> None:
+    """Save the same two series used by the site chart for Aftab's slides."""
+    used = [point for point in points if point["status"] == "used"]
+    rejected = [point for point in points if point["status"] != "used"]
+    fig, axis = plt.subplots(figsize=(10, 5), layout="constrained")
+    axis.plot([point["date"] for point in used], [point["ratio"] for point in used], marker="o", color="#0f766e", label="Postogola to Pagla")
+    axis.plot([point["date"] for point in used], [point["upstream"] for point in used], marker="o", color="#2563eb", label="Upstream")
+    if rejected:
+        y = min(min(point["ratio"] for point in used), min(point["upstream"] for point in used)) - 0.04
+        axis.scatter([point["date"] for point in rejected], [y] * len(rejected), marker="x", s=70, color="#b91c1c", label="Rejected: haze")
+    axis.set_ylabel("Median green / red ratio")
+    axis.set_title("Buriganga river colour")
+    axis.grid(axis="y", alpha=0.25)
+    axis.legend()
+    fig.autofmt_xdate(rotation=35, ha="right")
+    fig.savefig(ROOT / "output" / "river_colour_chart.png", dpi=180)
+    plt.close(fig)
+
+
+def save_slide_numbers(points: list[dict[str, Any]]) -> None:
+    used = [point for point in points if point["status"] == "used"]
+    rejected = [point for point in points if point["status"] != "used"]
+    lines = [
+        f"Images found: {len(points)}",
+        f"Used: {len(used)}",
+        f"Rejected: {len(rejected)}",
+        f"Factory stretch: {used[0]['date']} {used[0]['ratio']:.3f}; {used[-1]['date']} {used[-1]['ratio']:.3f}",
+        f"Upstream: {used[0]['date']} {used[0]['upstream']:.3f}; {used[-1]['date']} {used[-1]['upstream']:.3f}",
+        CREDIT,
+    ]
+    (ROOT / "output" / "slide_numbers.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def save_slide_artifacts(points: list[dict[str, Any]], items: list[Any]) -> None:
+    ROOT.joinpath("output").mkdir(exist_ok=True)
+    by_day = {item.datetime.date().isoformat(): item for item in items}
+    for day in ("2026-11-11", "2026-12-21"):
+        if day not in by_day:
+            raise RuntimeError(f"Cannot make requested slide view: no Sentinel-2 item for {day}")
+        save_matching_view(day, by_day[day])
+    save_slide_chart(points)
+    save_slide_numbers(points)
+
+
 def measure(items: list[Any]) -> list[dict[str, Any]]:
     points: list[dict[str, Any]] = []
     for item in items:
@@ -244,6 +323,7 @@ def main() -> int:
     result = {"stretch": "Buriganga, Postogola to Pagla", "made_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "credit": CREDIT, "points": points}
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     compare_reference(points)
+    save_slide_artifacts(points, items)
     return 0
 
 

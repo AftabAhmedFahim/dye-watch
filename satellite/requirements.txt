@@ -3,3 +3,4 @@ planetary-computer
 rasterio
 numpy
 scipy
+matplotlib
