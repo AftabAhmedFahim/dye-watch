@@ -27,7 +27,7 @@ function RiverTooltip({ active, payload }: TooltipContentProps) {
   if (!active || !point) return null;
 
   return (
-    <div className="rounded border border-line bg-white px-3 py-2 text-sm shadow-sm">
+    <div className="panel px-3 py-2 text-sm">
       <p className="font-semibold">{point.date}</p>
       {point.status === "used" ? (
         <>
@@ -36,7 +36,7 @@ function RiverTooltip({ active, payload }: TooltipContentProps) {
           <p className="text-muted">Water pixels kept: {(point.kept * 100).toFixed(0)}%</p>
         </>
       ) : (
-        <p className="text-red-700">Rejected: haze left too few water pixels.</p>
+        <p className="font-medium text-alert">Rejected: haze</p>
       )}
     </div>
   );
@@ -49,7 +49,7 @@ export function RiverColourChart({ data }: { data: RiverColour | null }) {
   const rejected = data.points.filter((point) => point.status !== "used");
 
   return (
-    <div className="rounded border border-line bg-white p-4 sm:p-6">
+    <div className="panel p-4 sm:p-6">
       <p className="max-w-prose text-sm">
         The river&apos;s colour changed over the season. This shows colour, not a
         chemical measurement or a source.
@@ -71,22 +71,23 @@ export function RiverColourChart({ data }: { data: RiverColour | null }) {
               tickFormatter={(value: number) => value.toFixed(2)}
               width={42}
             />
-            <Tooltip content={RiverTooltip} />
+            {/* Keep empty values, so that a rejected date still shows its reason. */}
+            <Tooltip content={RiverTooltip} filterNull={false} />
             <Legend wrapperStyle={{ fontSize: "0.875rem", paddingTop: "0.5rem" }} />
             {rejected.map((point) => (
               <ReferenceLine
                 key={point.date}
                 x={point.date}
-                stroke="#b91c1c"
+                stroke="#b42a45"
                 strokeDasharray="4 4"
-                label={{ value: "Rejected: haze", position: "insideTop", fill: "#b91c1c", fontSize: 11 }}
+                label={{ value: "Rejected: haze", position: "insideTop", fill: "#b42a45", fontSize: 11 }}
               />
             ))}
             <Line
               type="monotone"
               dataKey="ratio"
               name="Factory stretch"
-              stroke="#0f766e"
+              stroke="#1d655c"
               strokeWidth={2.5}
               dot={{ r: 3 }}
               connectNulls={false}

@@ -276,7 +276,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
     return (
       <div
         role="status"
-        className="rounded-lg border border-river/40 bg-white p-6"
+        className="panel p-5 sm:p-6"
       >
         <p className="text-lg font-bold text-river">
           {submitted.aiStatus === "failed"
@@ -295,13 +295,13 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
           <button
             type="button"
             onClick={resetForAnotherReport}
-            className="min-h-12 rounded-lg bg-river px-5 text-sm font-semibold text-white hover:opacity-95"
+            className="btn btn-primary min-h-12"
           >
             Send another report
           </button>
           <Link
             href="/"
-            className="inline-flex min-h-12 items-center justify-center rounded-lg border border-line bg-paper px-5 text-sm font-semibold text-ink hover:bg-line/40"
+            className="btn btn-secondary min-h-12"
           >
             Back to map
           </Link>
@@ -314,10 +314,10 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <section
         aria-label="Safety rules"
-        className="rounded-lg border border-river/30 bg-white p-4"
+        className="rounded-lg border-2 border-river bg-river/10 p-4 sm:p-5"
       >
-        <h2 className="text-base font-bold text-ink">Stay safe first</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
+        <h2 className="text-lg font-bold text-ink">Stay safe first</h2>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-ink">
           <li>Take photos from public places only (bridges, roads, ghats).</li>
           <li>Stay away from factory property.</li>
           <li>Don&apos;t photograph faces or number plates.</li>
@@ -325,10 +325,13 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
         </ul>
       </section>
 
-      <section className="rounded-lg border border-line bg-white p-4 space-y-3">
+      <section className="panel space-y-4 p-4 sm:p-5">
         <div>
-          <h2 className="text-base font-bold text-ink">1. Photo</h2>
-          <p className="mt-0.5 text-sm text-muted">
+          <h2 className="flex items-center gap-2.5 text-lg font-bold">
+            <span className="step-number">1</span>
+            Photo
+          </h2>
+          <p className="mt-1.5 text-sm text-muted">
             Shrunk to 1600 px in your browser. Camera and GPS data are removed
             before saving.
           </p>
@@ -341,6 +344,8 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
           accept="image/*"
           capture="environment"
           onChange={handleFileChange}
+          tabIndex={-1}
+          aria-hidden="true"
           className="sr-only"
         />
         <input
@@ -349,6 +354,8 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
           type="file"
           accept="image/*"
           onChange={handleFileChange}
+          tabIndex={-1}
+          aria-hidden="true"
           className="sr-only"
         />
 
@@ -357,7 +364,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
             type="button"
             onClick={() => cameraRef.current?.click()}
             disabled={photoBusy || submitting}
-            className="min-h-12 rounded-lg bg-river px-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60"
+            className="btn btn-primary min-h-12 px-3"
           >
             Take photo
           </button>
@@ -365,7 +372,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
             type="button"
             onClick={() => galleryRef.current?.click()}
             disabled={photoBusy || submitting}
-            className="min-h-12 rounded-lg border border-line bg-paper px-3 text-sm font-semibold text-ink hover:bg-line/40 disabled:opacity-60"
+            className="btn btn-secondary min-h-12 px-3"
           >
             Choose photo
           </button>
@@ -400,7 +407,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
                 type="button"
                 onClick={removePhoto}
                 disabled={submitting}
-                className="min-h-10 rounded-md border border-line px-3 font-medium text-ink hover:bg-paper"
+                className="btn btn-secondary px-3"
               >
                 Remove photo
               </button>
@@ -409,11 +416,14 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
         )}
       </section>
 
-      <section className="rounded-lg border border-line bg-white p-4 space-y-3">
+      <section className="panel space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-ink">2. Place</h2>
-            <p className="mt-0.5 text-sm text-muted">
+            <h2 className="flex items-center gap-2.5 text-lg font-bold">
+              <span className="step-number">2</span>
+              Place
+            </h2>
+            <p className="mt-1.5 text-sm text-muted">
               Drop a pin on the map where you saw the water.
             </p>
           </div>
@@ -422,7 +432,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
               type="button"
               onClick={handleUseMyLocation}
               disabled={locating || submitting}
-              className="min-h-11 rounded-lg border border-line bg-paper px-3.5 text-sm font-medium text-ink hover:bg-line/40 disabled:opacity-60"
+              className="btn btn-secondary px-3.5"
             >
               {locating ? "Finding location..." : "Use my location (optional)"}
             </button>
@@ -434,7 +444,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
                   setLocationNote(null);
                 }}
                 disabled={submitting}
-                className="min-h-11 rounded-lg border border-line bg-white px-3 text-sm text-muted hover:bg-paper"
+                className="btn btn-secondary px-3"
               >
                 Clear pin
               </button>
@@ -459,15 +469,16 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
         )}
       </section>
 
-      <section className="rounded-lg border border-line bg-white p-4 space-y-4">
+      <section className="panel p-4 sm:p-5">
         <div>
           <label
             htmlFor={timeInputId}
-            className="block text-base font-bold text-ink"
+            className="flex items-center gap-2.5 text-lg font-bold"
           >
-            3. Time of photo
+            <span className="step-number">3</span>
+            Time of photo
           </label>
-          <p className="mt-0.5 text-sm text-muted">
+          <p className="mt-1.5 text-sm text-muted">
             Set to now by default. Change it if you took the photo earlier.
           </p>
           <input
@@ -479,23 +490,26 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
               setSubmitError(null);
             }}
             required
-            className="mt-2 min-h-12 w-full rounded-lg border border-line bg-white px-3 text-base text-ink"
+            className="field mt-3 min-h-12"
           />
         </div>
+      </section>
 
+      <section className="panel p-4 sm:p-5">
         <div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <label
               htmlFor={noteInputId}
-              className="block text-base font-bold text-ink"
+              className="flex items-center gap-2.5 text-lg font-bold"
             >
-              4. Note (optional)
+              <span className="step-number">4</span>
+              Note (optional)
             </label>
             <span className="text-xs text-muted">
               {note.length} / {MAX_NOTE_LENGTH}
             </span>
           </div>
-          <p className="mt-0.5 text-sm text-muted">
+          <p className="mt-1.5 text-sm text-muted">
             Only reviewers see this. Never shown in public. Do not write factory
             or person names.
           </p>
@@ -509,15 +523,19 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
               setSubmitError(null);
             }}
             placeholder="Example: Dark purple water near the bridge stairs."
-            className="mt-2 w-full rounded-lg border border-line bg-white p-3 text-base text-ink"
+            className="field mt-3"
           />
         </div>
       </section>
 
-      <section className="rounded-lg border border-line bg-white p-4">
+      <section className="panel p-4 sm:p-5">
+        <h2 className="flex items-center gap-2.5 text-lg font-bold">
+          <span className="step-number">5</span>
+          Confirm
+        </h2>
         <label
           htmlFor={adultInputId}
-          className="flex min-h-11 cursor-pointer items-start gap-3"
+          className="mt-3 flex min-h-11 cursor-pointer items-start gap-3"
         >
           <input
             id={adultInputId}
@@ -527,9 +545,9 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
               setIsAdult(e.target.checked);
               setSubmitError(null);
             }}
-            className="mt-1 h-5 w-5 shrink-0 accent-river"
+            className="h-6 w-6 shrink-0 accent-river"
           />
-          <span className="text-sm text-ink">
+          <span className="text-ink">
             <strong>I am 18 or older.</strong> I took this photo from a public
             place and followed the safety rules above.
           </span>
@@ -539,7 +557,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
       {submitError && (
         <div
           role="alert"
-          className="rounded-lg border border-alert bg-alert/10 px-4 py-3 text-sm font-medium text-alert"
+          className="notice-alert"
         >
           {submitError}
         </div>
@@ -548,7 +566,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
       <button
         type="submit"
         disabled={submitting || photoBusy}
-        className="min-h-12 w-full rounded-lg bg-river px-5 text-base font-semibold text-white hover:opacity-95 disabled:opacity-60"
+        className="btn btn-primary min-h-13 w-full text-base"
       >
         {submitting ? "Sending report..." : "Send report"}
       </button>

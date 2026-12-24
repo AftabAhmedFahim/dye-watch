@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { isDemoMode } from "@/lib/demo-data";
 import "./globals.css";
@@ -18,9 +19,16 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className="min-h-dvh font-sans antialiased">
+      <body className="flex min-h-dvh flex-col font-sans antialiased">
         <SiteHeader demo={isDemoMode()} />
-        <main className="mx-auto w-full max-w-5xl px-4 py-6">{children}</main>
+        <main
+          id="content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-5xl flex-1 px-4 pb-12 pt-6 outline-none"
+        >
+          {children}
+        </main>
+        <SiteFooter />
       </body>
     </html>
   );

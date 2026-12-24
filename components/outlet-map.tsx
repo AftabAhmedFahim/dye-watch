@@ -170,10 +170,10 @@ function buildPopupElement(pin: OutletPin): HTMLElement {
     const link = document.createElement("a");
     link.href = `/outlets/${encodeURIComponent(outletCode)}`;
     link.textContent = "Open case page →";
-    link.style.display = "inline-block";
-    link.style.width = "100%";
-    link.style.textAlign = "center";
-    link.style.padding = "8px 10px";
+    link.style.display = "flex";
+    link.style.minHeight = "44px";
+    link.style.alignItems = "center";
+    link.style.justifyContent = "center";
     link.style.borderRadius = "6px";
     link.style.background = "#1d655c";
     link.style.color = "#ffffff";
@@ -188,9 +188,13 @@ function buildPopupElement(pin: OutletPin): HTMLElement {
 
 function pinSvg(isUnnaturalDye: boolean): string {
   const fill = isUnnaturalDye ? "#b42a45" : "#1d655c";
+  // The shape differs too, so that the pins don't rely on colour alone.
+  const mark = isUnnaturalDye
+    ? '<rect x="11" y="10" width="10" height="10" fill="#ffffff"/>'
+    : '<circle cx="16" cy="15" r="5" fill="#ffffff"/>';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40" aria-hidden="true">
     <path d="M16 2C8.8 2 3 7.8 3 15c0 9.6 13 23 13 23s13-13.4 13-23C29 7.8 23.2 2 16 2z" fill="${fill}" stroke="#ffffff" stroke-width="2.5"/>
-    <circle cx="16" cy="15" r="5" fill="#ffffff"/>
+    ${mark}
   </svg>`;
 }
 
@@ -290,7 +294,9 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
           map.setView(bounds[0], 14, { animate: false });
         } else if (bounds.length > 1) {
           map.fitBounds(bounds, {
-            padding: [36, 36],
+            paddingTopLeft: [36, 48],
+            // Room for the zoom buttons, so that they never cover a pin.
+            paddingBottomRight: [36, 72],
             maxZoom: 15,
             animate: false,
           });
@@ -325,9 +331,9 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
     return (
       <div
         role="alert"
-        className="rounded-lg border border-alert/40 bg-white p-6 text-center"
+        className="notice-alert p-6 text-center"
       >
-        <p className="font-semibold text-alert">
+        <p className="font-semibold">
           Could not load reports. Please try again.
         </p>
       </div>
@@ -339,7 +345,7 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">
           {pins.length === 0
-            ? "No approved outlets yet."
+            ? "0 approved reports"
             : `${pins.length} approved ${pins.length === 1 ? "outlet" : "outlets"} (${reports.length} ${reports.length === 1 ? "report" : "reports"})`}
         </p>
         <div
@@ -355,7 +361,7 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
               setRetryCount((c) => c + 1);
             }}
             aria-pressed={view === "map"}
-            className={`min-h-10 rounded-md px-3.5 text-sm font-medium transition ${
+            className={`min-h-11 cursor-pointer rounded-md px-4 text-sm font-medium transition ${
               view === "map"
                 ? "bg-river text-white"
                 : "text-ink hover:bg-paper"
@@ -367,7 +373,7 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
             type="button"
             onClick={() => setView("list")}
             aria-pressed={view === "list"}
-            className={`min-h-10 rounded-md px-3.5 text-sm font-medium transition ${
+            className={`min-h-11 cursor-pointer rounded-md px-4 text-sm font-medium transition ${
               view === "list"
                 ? "bg-river text-white"
                 : "text-ink hover:bg-paper"
@@ -394,15 +400,17 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
               setView("map");
               setRetryCount((c) => c + 1);
             }}
-            className="min-h-10 rounded-md border border-line bg-paper px-3 font-medium text-ink hover:bg-line/40"
+            className="btn btn-secondary"
           >
             Try map again
           </button>
         </div>
       )}
 
+      {pins.length === 0 && <EmptyMessage />}
+
       {view === "map" ? (
-        <div className="overflow-hidden rounded-lg border border-line bg-white">
+        <div className="panel overflow-hidden">
           <div className="relative h-[380px] w-full sm:h-[440px]">
             <div
               ref={containerRef}
@@ -419,16 +427,20 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="inline-block h-2.5 w-2.5 rounded-full bg-alert"
+                  className="flex h-4 w-4 items-center justify-center rounded-full bg-alert"
                   aria-hidden="true"
-                />
+                >
+                  <span className="h-1.5 w-1.5 bg-white" />
+                </span>
                 Unnatural colour
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="inline-block h-2.5 w-2.5 rounded-full bg-river"
+                  className="flex h-4 w-4 items-center justify-center rounded-full bg-river"
                   aria-hidden="true"
-                />
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                </span>
                 Other approved report
               </span>
             </div>
@@ -446,21 +458,29 @@ export function OutletMap({ reports }: { reports: PublicReport[] | null }) {
           </div>
         </div>
       ) : (
-        <OutletList pins={pins} />
+        pins.length > 0 && <OutletList pins={pins} />
       )}
     </div>
   );
 }
 
-function OutletList({ pins }: { pins: OutletPin[] }) {
-  if (pins.length === 0) {
-    return (
-      <div className="rounded-lg border border-line bg-white p-6 text-center text-sm text-muted">
-        No approved reports yet.
+function EmptyMessage() {
+  return (
+    <div className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="font-semibold">No approved reports yet</p>
+        <p className="mt-0.5 text-sm text-muted">
+          New reports appear here after a person checks them.
+        </p>
       </div>
-    );
-  }
+      <Link href="/report" className="btn btn-secondary shrink-0">
+        Send a report
+      </Link>
+    </div>
+  );
+}
 
+function OutletList({ pins }: { pins: OutletPin[] }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {pins.map(({ key, outletCode, latest, reportCount }) => {
@@ -471,7 +491,7 @@ function OutletList({ pins }: { pins: OutletPin[] }) {
         return (
           <li
             key={key}
-            className="flex flex-col overflow-hidden rounded-lg border border-line bg-white"
+            className="panel flex flex-col overflow-hidden"
           >
             {latest.photo_url ? (
               /* eslint-disable-next-line @next/next/no-img-element */
@@ -537,7 +557,7 @@ function OutletList({ pins }: { pins: OutletPin[] }) {
                 <div className="mt-auto pt-2">
                   <Link
                     href={`/outlets/${encodeURIComponent(outletCode)}`}
-                    className="flex min-h-11 w-full items-center justify-center rounded-md bg-river px-4 text-sm font-semibold text-white hover:opacity-95"
+                    className="btn btn-primary w-full"
                   >
                     Open case page
                   </Link>

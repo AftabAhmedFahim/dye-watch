@@ -6,7 +6,10 @@
   --color-ink: #17211f;
   --color-muted: #52605c;
   --color-line: #ccd5d2;
+  --color-field: #7a8884;
   --color-river: #1d655c;
+  --color-river-dark: #154c45;
+  /* Red is only for warnings and unnatural colour. */
   --color-alert: #b42a45;
   --color-demo: #ffd84d;
 }
@@ -19,4 +22,133 @@ body {
 :focus-visible {
   outline: 3px solid var(--color-river);
   outline-offset: 2px;
+}
+
+/* Shared shapes, so that every page looks the same. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    padding: 0.5rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+    transform: none;
+  }
+  .btn-primary {
+    background: var(--color-river);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-river-dark);
+  }
+  .btn-secondary {
+    border-color: var(--color-field);
+    background: #fff;
+    color: var(--color-ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
+  .panel {
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background: #fff;
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--color-field);
+    border-radius: 0.5rem;
+    background: #fff;
+    padding: 0.5rem 0.75rem;
+    color: var(--color-ink);
+    font-size: 1rem;
+  }
+  .field::placeholder {
+    color: var(--color-muted);
+  }
+  .field:disabled {
+    background: var(--color-paper);
+    color: var(--color-muted);
+  }
+
+  .notice-alert {
+    border: 1px solid var(--color-alert);
+    border-radius: 0.5rem;
+    background: #fff;
+    padding: 0.75rem 1rem;
+    color: var(--color-alert);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .step-number {
+    display: inline-flex;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: var(--color-river);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .back-link {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    color: var(--color-river);
+    font-size: 0.875rem;
+    text-underline-offset: 4px;
+  }
+  .back-link:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Leaflet's own buttons are too small for a thumb. Side by side, they cover less of the map. */
+.leaflet-container .leaflet-control-zoom.leaflet-bar {
+  display: flex;
+}
+.leaflet-container .leaflet-control-zoom.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+  .btn:active {
+    transform: none;
+  }
 }
