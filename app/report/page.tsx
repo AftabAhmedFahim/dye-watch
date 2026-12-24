@@ -27,12 +27,12 @@ export default function ReportPage() {
       <div>
         <Link
           href="/"
-          className="inline-flex min-h-10 items-center text-sm text-river underline-offset-4 hover:underline"
+          className="back-link"
         >
           ← Back to map
         </Link>
-        <h1 className="mt-1 text-2xl font-bold">Send a report</h1>
-        <p className="mt-1 text-sm text-muted">
+        <h1 className="text-3xl font-bold tracking-tight">Send a report</h1>
+        <p className="mt-2 text-muted">
           A person checks every report before it appears on the public map. Your
           name is never asked or shown.
         </p>

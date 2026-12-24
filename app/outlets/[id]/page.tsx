@@ -75,16 +75,16 @@ export default async function OutletPage({
     : null;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Link
             href="/"
-            className="inline-flex min-h-10 items-center text-sm text-river underline-offset-4 hover:underline"
+            className="back-link"
           >
             ← Back to map
           </Link>
-          <h1 className="mt-1 text-2xl font-bold">Outlet {id}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Outlet {id}</h1>
           <p className="mt-1 max-w-prose text-sm text-muted">
             Buriganga river. A person checked each report below before it was
             shown here. Reports are leads, not proof.
@@ -92,7 +92,7 @@ export default async function OutletPage({
         </div>
         <Link
           href="/report"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-river px-5 text-sm font-semibold text-white hover:opacity-95"
+          className="btn btn-primary shrink-0"
         >
           Send a report
         </Link>
@@ -116,14 +116,14 @@ export default async function OutletPage({
         {outletReports === null ? (
           <div
             role="alert"
-            className="rounded-lg border border-alert/40 bg-white p-6 text-center"
+            className="notice-alert p-6 text-center"
           >
-            <p className="font-semibold text-alert">
+            <p className="font-semibold">
               Could not load reports. Please try again.
             </p>
           </div>
         ) : outletReports.length === 0 ? (
-          <div className="rounded-lg border border-line bg-white p-6 text-sm text-muted">
+          <div className="panel p-6 text-sm text-muted">
             No approved reports for outlet {id} yet.
           </div>
         ) : (
@@ -140,7 +140,7 @@ export default async function OutletPage({
                       isUnnaturalDye ? "bg-alert" : "bg-river"
                     }`}
                   />
-                  <article className="overflow-hidden rounded-lg border border-line bg-white">
+                  <article className="panel overflow-hidden">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper/60 px-4 py-2.5">
                       <time
                         dateTime={report.taken_at}

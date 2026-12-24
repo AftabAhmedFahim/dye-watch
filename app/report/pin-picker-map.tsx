@@ -14,7 +14,7 @@ const BURIGANGA_CENTER: [number, number] = [23.675, 90.441];
 const DEFAULT_ZOOM = 13;
 
 const PICKER_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42" aria-hidden="true">
-  <path d="M17 2C9.3 2 3 8.3 3 16c0 10.2 14 24 14 24s14-13.8 14-24C31 8.3 24.7 2 17 2z" fill="#b42a45" stroke="#ffffff" stroke-width="2.5"/>
+  <path d="M17 2C9.3 2 3 8.3 3 16c0 10.2 14 24 14 24s14-13.8 14-24C31 8.3 24.7 2 17 2z" fill="#1d655c" stroke="#ffffff" stroke-width="2.5"/>
   <circle cx="17" cy="16" r="5.5" fill="#ffffff"/>
 </svg>`;
 
@@ -236,7 +236,7 @@ export function PinPickerMap({
                 }
                 onBlur={applyManualCoords}
                 placeholder="23.6750"
-                className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"
+                className="mt-1 field"
               />
             </label>
             <label className="block text-xs text-muted">
@@ -250,14 +250,14 @@ export function PinPickerMap({
                 }
                 onBlur={applyManualCoords}
                 placeholder="90.4410"
-                className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"
+                className="mt-1 field"
               />
             </label>
           </div>
           <button
             type="button"
             onClick={applyManualCoords}
-            className="mt-2 min-h-10 rounded-md border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-line/30"
+            className="btn btn-secondary mt-3"
           >
             Set coordinates
           </button>
