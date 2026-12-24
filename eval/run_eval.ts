@@ -1,11 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { analysePhoto } from "../lib/gemini";
-import {
-  FOAM_LEVELS,
-  WATER_COLOURS,
-  type AiLabels,
-} from "../lib/labels";
+import { cleanImage } from "../lib/image";
+import { FOAM_LEVELS, WATER_COLOURS } from "../lib/labels";
 import { z } from "zod";
 
 const truthHeaders = [
@@ -90,15 +87,18 @@ function toCsv(rows: ResultRow[]): string {
   ].join("\n") + "\n";
 }
 
+// Excel saves true as TRUE, so capital letters are fine.
 function parseBoolean(value: string): boolean | "cannot_tell" | null {
-  if (value === "true") return true;
-  if (value === "false") return false;
-  if (value === "cannot_tell") return "cannot_tell";
+  const text = value.toLowerCase();
+  if (text === "true") return true;
+  if (text === "false") return false;
+  if (text === "cannot_tell") return "cannot_tell";
   return null;
 }
 
 function readTruthCsv(contents: string): TruthRow[] {
-  const lines = contents.split(/\r?\n/).filter((line) => line.trim() !== "");
+  // Excel can add an invisible mark (BOM) at the start of the file.
+  const lines = contents.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
   if (lines.length === 0) throw new Error("eval/truth.csv is empty.");
 
   const headers = parseCsvLine(lines[0], 1);
@@ -126,39 +126,44 @@ function readTruthCsv(contents: string): TruthRow[] {
   });
 }
 
-function isQuotaError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return /quota|rate.?limit|resource.?exhausted|429|too many requests/i.test(message);
-}
-
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function analyseWithQuotaRetry(image: Buffer): Promise<{
-  status: "done" | "failed";
-  labels: AiLabels | null;
-  model: string;
-}> {
-  const maxAttempts = 3;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await analysePhoto(image);
-    } catch (error) {
-      if (!isQuotaError(error) || attempt === maxAttempts) throw error;
-      const seconds = 10 * attempt;
-      console.log(`Free Gemini limit reached; waiting ${seconds} seconds before retry ${attempt + 1} of ${maxAttempts}.`);
-      await wait(seconds * 1000);
-    }
+type Answer = Awaited<ReturnType<typeof analysePhoto>>;
+
+// The free Gemini plan allows only a few requests a minute, and one photo can use two.
+const PAUSE_SECONDS = Number(process.env.EVAL_PAUSE_SECONDS ?? 25);
+const RETRY_SECONDS = Number(process.env.EVAL_RETRY_SECONDS ?? 60);
+const MAX_TRIES = 3;
+
+// analysePhoto never throws. It returns status "failed", so check the status.
+async function analyseWithRetry(image: Buffer, file: string): Promise<Answer> {
+  let answer = await analysePhoto(image);
+  for (let tries = 1; answer.status === "failed" && tries < MAX_TRIES; tries += 1) {
+    console.log(`No answer for ${file}. Waiting ${RETRY_SECONDS} seconds, then try ${tries + 1} of ${MAX_TRIES}.`);
+    await wait(RETRY_SECONDS * 1000);
+    answer = await analysePhoto(image);
   }
-  throw new Error("Unreachable retry state.");
+  return answer;
+}
+
+// Finished answers, so a stopped run can continue. The key changes with the model or photo.
+type Progress = Record<string, Answer>;
+
+async function readProgress(progressPath: string): Promise<Progress> {
+  try {
+    return JSON.parse(await readFile(progressPath, "utf8")) as Progress;
+  } catch {
+    return {};
+  }
 }
 
 function labelText(value: boolean | string | null): string {
   return value === null ? "" : String(value);
 }
 
-function makeResult(truth: TruthRow, response: Awaited<ReturnType<typeof analysePhoto>>): ResultRow {
+function makeResult(truth: TruthRow, response: Answer): ResultRow {
   const labels = response.labels;
   return {
     file: truth.file,
@@ -196,23 +201,52 @@ async function main(): Promise<void> {
     throw new Error("Set GEMINI_API_KEY and GEMINI_MODEL in .env.local before running the evaluation.");
   }
 
-  const results: ResultRow[] = [];
+  const model = process.env.GEMINI_MODEL;
+
+  // Clean every photo first, like the app does. This removes GPS data and finds bad files early.
+  const photos = new Map<string, Awaited<ReturnType<typeof cleanImage>>>();
+  const problems: string[] = [];
   for (const row of truth) {
     const imagePath = path.resolve(photosPath, row.file);
     const relativeImagePath = path.relative(photosPath, imagePath);
     if (relativeImagePath.startsWith("..") || path.isAbsolute(relativeImagePath)) {
       throw new Error(`Photo must stay inside eval/photos: ${row.file}`);
     }
-    let response: Awaited<ReturnType<typeof analysePhoto>>;
-    try {
-      response = await analyseWithQuotaRetry(await readFile(imagePath));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`Failed ${row.file}: ${message}`);
-      response = { status: "failed", labels: null, model: process.env.GEMINI_MODEL };
+    if (photos.has(row.file)) {
+      problems.push(`${row.file}: listed twice in truth.csv`);
+      continue;
     }
-    results.push(makeResult(row, response));
-    console.log(`Finished ${results.length} of ${truth.length}: ${row.file}`);
+    try {
+      photos.set(row.file, await cleanImage(await readFile(imagePath)));
+    } catch (error) {
+      problems.push(`${row.file}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(`Fix these photos first. Nothing was sent to Gemini.\n${problems.join("\n")}`);
+  }
+
+  const progressPath = path.join(photosPath, ".progress.json");
+  const progress = await readProgress(progressPath);
+  const results: ResultRow[] = [];
+  let sentBefore = false;
+
+  console.log(`Model: ${model}. Photos: ${truth.length}.`);
+  for (const row of truth) {
+    const photo = photos.get(row.file)!;
+    const key = `${model}:${photo.hash}`;
+    let answer = progress[key];
+    if (!answer) {
+      if (sentBefore) await wait(PAUSE_SECONDS * 1000);
+      answer = await analyseWithRetry(photo.image, row.file);
+      sentBefore = true;
+      if (answer.status === "done") {
+        progress[key] = answer;
+        await writeFile(progressPath, JSON.stringify(progress), "utf8");
+      }
+    }
+    results.push(makeResult(row, answer));
+    console.log(`Finished ${results.length} of ${truth.length}: ${row.file} (${answer.status})`);
   }
 
   await writeFile(resultsPath, toCsv(results), "utf8");
@@ -242,6 +276,9 @@ async function main(): Promise<void> {
     const correct = results.filter((result) => same(result[expectedKey], result[predictedKey])).length;
     console.log(`${name}: ${correct} of ${results.length}`);
   }
+  const noAnswer = results.filter((result) => result.status === "failed").length;
+  console.log(`No answer from Gemini: ${noAnswer} of ${results.length} (counted as wrong)`);
+  if (noAnswer > 0) console.log("Run npm run eval again later. It retries only the photos with no answer.");
   console.log("\nWrong answers:");
   console.log(wrongRows.size === 0 ? "none" : [...wrongRows].join(", "));
   const commonMistake = [...mistakes.entries()].sort((a, b) => b[1] - a[1])[0];

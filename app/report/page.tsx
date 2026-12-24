@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ReportForm } from "./report-form";
 
 export const metadata: Metadata = { title: "Send a report | Dye Watch" };
@@ -22,22 +21,5 @@ function currentDhakaDateTimeInput(): string {
 }
 
 export default function ReportPage() {
-  return (
-    <div className="mx-auto max-w-xl space-y-5">
-      <div>
-        <Link
-          href="/"
-          className="back-link"
-        >
-          ← Back to map
-        </Link>
-        <h1 className="text-3xl font-bold tracking-tight">Send a report</h1>
-        <p className="mt-2 text-muted">
-          A person checks every report before it appears on the public map. Your
-          name is never asked or shown.
-        </p>
-      </div>
-      <ReportForm defaultTakenAt={currentDhakaDateTimeInput()} />
-    </div>
-  );
+  return <ReportForm defaultTakenAt={currentDhakaDateTimeInput()} />;
 }
