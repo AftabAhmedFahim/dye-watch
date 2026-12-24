@@ -15,11 +15,11 @@ const MAX_NOTE_LENGTH = 300;
 
 const reportFormSchema = z.object({
   lat: z
-    .number("Put a pin on the map to show the place.")
+    .number("Drop a pin to send this report.")
     .min(DHAKA_AREA.minLat, "The pin must be inside the Dhaka area.")
     .max(DHAKA_AREA.maxLat, "The pin must be inside the Dhaka area."),
   lng: z
-    .number("Put a pin on the map to show the place.")
+    .number("Drop a pin to send this report.")
     .min(DHAKA_AREA.minLng, "The pin must be inside the Dhaka area.")
     .max(DHAKA_AREA.maxLng, "The pin must be inside the Dhaka area."),
   takenAt: z
@@ -36,7 +36,7 @@ const reportFormSchema = z.object({
       `The note can have up to ${MAX_NOTE_LENGTH} characters.`,
     ),
   isAdult: z.literal(true, {
-    error: "Confirm that you are 18 or older before sending.",
+    error: "Tick the box to send this report.",
   }),
 });
 
@@ -66,6 +66,14 @@ type SubmitSuccess = {
   aiStatus: "done" | "failed";
 };
 
+type FieldErrors = {
+  photo?: string;
+  pin?: string;
+  takenAt?: string;
+  note?: string;
+  isAdult?: string;
+};
+
 export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
   const cameraInputId = useId();
   const galleryInputId = useId();
@@ -89,6 +97,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
   const [note, setNote] = useState("");
   const [isAdult, setIsAdult] = useState(false);
 
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<SubmitSuccess | null>(null);
@@ -108,6 +117,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
 
     setPhotoError(null);
     setSubmitError(null);
+    setFieldErrors((prev) => ({ ...prev, photo: undefined }));
     setPhotoBusy(true);
 
     try {
@@ -135,6 +145,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
   function handlePinChange(coords: PinCoords) {
     setPin(coords);
     setSubmitError(null);
+    setFieldErrors((prev) => ({ ...prev, pin: undefined }));
     if (!isInsideDhaka(coords)) {
       setLocationNote(
         "This pin is outside the Dhaka area. Tap along the Buriganga river.",
@@ -171,6 +182,7 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
         }
 
         setPin(coords);
+        setFieldErrors((prev) => ({ ...prev, pin: undefined }));
         setLocationNote("Location added. You can drag the pin to adjust it.");
       },
       () => {
@@ -191,18 +203,34 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
       setSubmitError("Please wait while the photo finishes shrinking.");
       return;
     }
+
+    const nextErrors: FieldErrors = {};
     if (!photo) {
-      setSubmitError("Add a photo before sending.");
-      return;
+      nextErrors.photo = "Add a photo to send this report.";
     }
     if (!pin) {
-      setSubmitError("Put a pin on the map to show the place.");
+      nextErrors.pin = "Drop a pin to send this report.";
+    } else if (!isInsideDhaka(pin)) {
+      nextErrors.pin = "The pin must be inside the Dhaka area.";
+    }
+    if (!takenAt || Number.isNaN(new Date(takenAt).getTime())) {
+      nextErrors.takenAt = "Choose a valid date and time.";
+    }
+    if (note.length > MAX_NOTE_LENGTH) {
+      nextErrors.note = `The note can have up to ${MAX_NOTE_LENGTH} characters.`;
+    }
+    if (!isAdult) {
+      nextErrors.isAdult = "Tick the box to send this report.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
       return;
     }
 
     const parsed = reportFormSchema.safeParse({
-      lat: pin.lat,
-      lng: pin.lng,
+      lat: pin!.lat,
+      lng: pin!.lng,
       takenAt,
       note,
       isAdult,
@@ -210,15 +238,17 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
 
     if (!parsed.success) {
       setSubmitError(
-        parsed.error.issues[0]?.message ?? "Please check the form and try again.",
+        parsed.error.issues[0]?.message ??
+          "Please check the form and try again.",
       );
       return;
     }
 
+    setFieldErrors({});
     const takenAtIso = new Date(parsed.data.takenAt).toISOString();
 
     const body = new FormData();
-    body.set("photo", photo.file, photo.file.name);
+    body.set("photo", photo!.file, photo!.file.name);
     body.set("lat", String(parsed.data.lat));
     body.set("lng", String(parsed.data.lng));
     body.set("taken_at", takenAtIso);
@@ -252,9 +282,10 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
             ? "failed"
             : "done",
       });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       // Keep everything the user filled in so they can retry.
-      setSubmitError("Could not save. Check your connection and try again.");
+      setSubmitError("Could not save. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -263,313 +294,388 @@ export function ReportForm({ defaultTakenAt }: { defaultTakenAt: string }) {
   function resetForAnotherReport() {
     setSubmitted(null);
     setSubmitError(null);
+    setFieldErrors({});
     setPhoto(null);
     setPreviewUrl(null);
     setPhotoError(null);
     setPin(null);
     setLocationNote(null);
     setNote("");
+    setIsAdult(false);
     setTakenAt(formatLocalDateTimeInput(new Date()));
   }
 
   if (submitted) {
     return (
-      <div
-        role="status"
-        className="panel p-5 sm:p-6"
-      >
-        <p className="text-lg font-bold text-river">
-          {submitted.aiStatus === "failed"
-            ? "Report saved. A person will label it."
-            : "Report saved. A person will check it before it appears on the map."}
-        </p>
-        {submitted.aiStatus === "failed" && (
-          <p className="mt-2 text-sm text-ink">
-            A person will check it before it appears on the map.
-          </p>
-        )}
-        <p className="mt-2 text-sm text-muted">
-          Thank you for helping record suspected wastewater along the river.
-        </p>
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={resetForAnotherReport}
-            className="btn btn-primary min-h-12"
-          >
-            Send another report
-          </button>
-          <Link
-            href="/"
-            className="btn btn-secondary min-h-12"
-          >
-            Back to map
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <section
-        aria-label="Safety rules"
-        className="rounded-lg border-2 border-river bg-river/10 p-4 sm:p-5"
+        role="status"
+        className="flex flex-1 flex-col justify-center bg-hero pt-[72px]"
       >
-        <h2 className="text-lg font-bold text-ink">Stay safe first</h2>
-        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-ink">
-          <li>Take photos from public places only (bridges, roads, ghats).</li>
-          <li>Stay away from factory property.</li>
-          <li>Don&apos;t photograph faces or number plates.</li>
-          <li>Don&apos;t touch the water.</li>
-        </ul>
-      </section>
-
-      <section className="panel space-y-4 p-4 sm:p-5">
-        <div>
-          <h2 className="flex items-center gap-2.5 text-lg font-bold">
-            <span className="step-number">1</span>
-            Photo
-          </h2>
-          <p className="mt-1.5 text-sm text-muted">
-            Shrunk to 1600 px in your browser. Camera and GPS data are removed
-            before saving.
-          </p>
-        </div>
-
-        <input
-          ref={cameraRef}
-          id={cameraInputId}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleFileChange}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="sr-only"
-        />
-        <input
-          ref={galleryRef}
-          id={galleryInputId}
-          type="file"
-          accept="image/*"
-          onChange={handleFileChange}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="sr-only"
-        />
-
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => cameraRef.current?.click()}
-            disabled={photoBusy || submitting}
-            className="btn btn-primary min-h-12 px-3"
-          >
-            Take photo
-          </button>
-          <button
-            type="button"
-            onClick={() => galleryRef.current?.click()}
-            disabled={photoBusy || submitting}
-            className="btn btn-secondary min-h-12 px-3"
-          >
-            Choose photo
-          </button>
-        </div>
-
-        {photoBusy && (
-          <p className="text-sm text-muted" role="status">
-            Shrinking photo to 1600 px...
-          </p>
-        )}
-
-        {photoError && (
-          <p className="text-sm font-medium text-alert" role="alert">
-            {photoError}
-          </p>
-        )}
-
-        {photo && previewUrl && (
-          <div className="space-y-2 pt-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt="Preview of the photo you chose"
-              className="max-h-72 w-full rounded-lg border border-line bg-paper object-contain"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-              <span>
-                Ready to send ({photo.width} × {photo.height} px,{" "}
-                {formatKilobytes(photo.bytes)})
-              </span>
+        <div className="container-site py-20 sm:py-28">
+          <div className="max-w-lg">
+            <h1 className="text-[38px] font-extrabold leading-[1.06] tracking-[-0.03em] text-ink sm:text-[50px]">
+              Report sent
+            </h1>
+            {submitted.aiStatus === "failed" && (
+              <p className="mt-4 text-[16px] font-bold text-ink">
+                Report saved. A person will label it.
+              </p>
+            )}
+            <p className="mt-3 max-w-[38ch] text-[16px] leading-relaxed text-[#3a4a45]">
+              A person will check it before it appears on the public map. Your
+              name is never asked or shown.
+            </p>
+            <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row">
+              <Link href="/" className="btn btn-primary px-7">
+                Back to map
+              </Link>
               <button
                 type="button"
-                onClick={removePhoto}
-                disabled={submitting}
-                className="btn btn-secondary px-3"
+                onClick={resetForAnotherReport}
+                className="btn btn-secondary px-7"
               >
-                Remove photo
+                Send another report
               </button>
             </div>
           </div>
-        )}
+        </div>
+      </section>
+    );
+  }
+
+  const displayedPhotoError = photoError ?? fieldErrors.photo;
+
+  return (
+    <div className="flex flex-col">
+      {/* Top hero band with Stay safe first card */}
+      <section className="bg-hero pt-[72px]">
+        <div className="container-site pb-10 pt-6 lg:pb-14 lg:pt-8">
+          <Link href="/" className="back-link">
+            <span aria-hidden="true">←</span>
+            <span className="underline underline-offset-4">Back to map</span>
+          </Link>
+
+          <div className="mt-5 grid gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-6">
+              <h1 className="text-[38px] font-extrabold leading-[1.06] tracking-[-0.03em] text-ink sm:text-[50px]">
+                Send a report
+              </h1>
+              <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-[#3a4a45]">
+                A person checks every report before it appears on the public
+                map. Your name is never asked or shown.
+              </p>
+            </div>
+
+            <aside
+              aria-label="Safety rules"
+              className="rounded-xl bg-ink p-6 text-white sm:p-7 lg:col-span-5 lg:col-start-8"
+            >
+              <h2 className="text-[18px] font-bold text-white">
+                Stay safe first
+              </h2>
+              <ul className="mt-3.5 list-disc space-y-2 pl-5 text-[14px] leading-snug text-[#dce4df]">
+                <li>
+                  Take photos from public places only (bridges, roads, ghats).
+                </li>
+                <li>Stay away from factory property.</li>
+                <li>Don&apos;t photograph faces or number plates.</li>
+                <li>Don&apos;t touch the water.</li>
+              </ul>
+            </aside>
+          </div>
+        </div>
       </section>
 
-      <section className="panel space-y-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="flex items-center gap-2.5 text-lg font-bold">
-              <span className="step-number">2</span>
-              Place
-            </h2>
-            <p className="mt-1.5 text-sm text-muted">
-              Drop a pin on the map where you saw the water.
+      {/* Open editorial 2-column form body */}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="container-site space-y-12 py-12 lg:space-y-14 lg:py-16"
+      >
+        {/* 1. Photo */}
+        <section className="grid gap-4 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-4">
+            <h2 className="text-[18px] font-bold text-ink">1. Photo</h2>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
+              Shrunk to 1600 px in your browser. Camera and GPS data are removed
+              before saving.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleUseMyLocation}
-              disabled={locating || submitting}
-              className="btn btn-secondary px-3.5"
-            >
-              {locating ? "Finding location..." : "Use my location (optional)"}
-            </button>
-            {pin && (
+
+          <div className="space-y-3 lg:col-span-7 lg:col-start-6">
+            <input
+              ref={cameraRef}
+              id={cameraInputId}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFileChange}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
+            <input
+              ref={galleryRef}
+              id={galleryInputId}
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
+
+            <div className="grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => {
-                  setPin(null);
-                  setLocationNote(null);
-                }}
-                disabled={submitting}
-                className="btn btn-secondary px-3"
+                onClick={() => cameraRef.current?.click()}
+                disabled={photoBusy || submitting}
+                className="btn btn-primary min-h-[60px] text-[15px]"
               >
-                Clear pin
+                Take photo
               </button>
+              <button
+                type="button"
+                onClick={() => galleryRef.current?.click()}
+                disabled={photoBusy || submitting}
+                className="btn btn-secondary min-h-[60px] text-[15px]"
+              >
+                Choose photo
+              </button>
+            </div>
+
+            {photoBusy && (
+              <p className="text-sm text-muted" role="status">
+                Shrinking photo to 1600 px...
+              </p>
+            )}
+
+            {displayedPhotoError && (
+              <p className="text-[13.5px] font-bold text-alert" role="alert">
+                {displayedPhotoError}
+              </p>
+            )}
+
+            {photo && previewUrl && (
+              <div className="space-y-2.5 pt-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewUrl}
+                  alt="Preview of the photo you chose"
+                  className="max-h-72 w-full rounded-xl border border-line bg-white object-contain"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                  <span>
+                    Ready to send ({photo.width} × {photo.height} px,{" "}
+                    {formatKilobytes(photo.bytes)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removePhoto}
+                    disabled={submitting}
+                    className="btn btn-secondary min-h-10 px-4 text-xs"
+                  >
+                    Remove photo
+                  </button>
+                </div>
+              </div>
             )}
           </div>
-        </div>
+        </section>
 
-        <PinPickerMap pin={pin} onChange={handlePinChange} />
+        {/* 2. Place */}
+        <section className="grid gap-4 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-4">
+            <h2 className="text-[18px] font-bold text-ink">2. Place</h2>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
+              Drop a pin on the map where you saw the water.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleUseMyLocation}
+                disabled={locating || submitting}
+                className="btn btn-secondary min-h-11 px-4 text-[13.5px]"
+              >
+                {locating ? "Finding location..." : "Use my location (optional)"}
+              </button>
+              {pin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPin(null);
+                    setLocationNote(null);
+                  }}
+                  disabled={submitting}
+                  className="btn btn-secondary min-h-11 px-4 text-[13.5px]"
+                >
+                  Clear pin
+                </button>
+              )}
+            </div>
+          </div>
 
-        {pin ? (
-          <p className="text-sm font-medium text-river">
-            Pin set: {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
-          </p>
-        ) : (
-          <p className="text-sm text-muted">No pin set yet.</p>
-        )}
+          <div className="space-y-2.5 lg:col-span-7 lg:col-start-6">
+            <PinPickerMap pin={pin} onChange={handlePinChange} />
 
-        {locationNote && (
-          <p className="text-sm text-muted" role="status">
-            {locationNote}
-          </p>
-        )}
-      </section>
+            {pin ? (
+              <p className="text-[13.5px] font-bold tabular-nums text-ink">
+                Pin set: {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
+              </p>
+            ) : (
+              <p className="text-[13.5px] font-bold text-ink">
+                No pin set yet.
+              </p>
+            )}
 
-      <section className="panel p-4 sm:p-5">
-        <div>
-          <label
-            htmlFor={timeInputId}
-            className="flex items-center gap-2.5 text-lg font-bold"
-          >
-            <span className="step-number">3</span>
-            Time of photo
-          </label>
-          <p className="mt-1.5 text-sm text-muted">
-            Set to now by default. Change it if you took the photo earlier.
-          </p>
-          <input
-            id={timeInputId}
-            type="datetime-local"
-            value={takenAt}
-            onChange={(e) => {
-              setTakenAt(e.target.value);
-              setSubmitError(null);
-            }}
-            required
-            className="field mt-3 min-h-12"
-          />
-        </div>
-      </section>
+            {fieldErrors.pin && (
+              <p className="text-[13.5px] font-bold text-alert" role="alert">
+                {fieldErrors.pin}
+              </p>
+            )}
 
-      <section className="panel p-4 sm:p-5">
-        <div>
-          <div className="flex items-center justify-between gap-2">
+            {locationNote && (
+              <p className="text-[13px] text-muted" role="status">
+                {locationNote}
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* 3. Time of photo */}
+        <section className="grid gap-4 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-4">
+            <label
+              htmlFor={timeInputId}
+              className="block text-[18px] font-bold text-ink"
+            >
+              3. Time of photo
+            </label>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
+              Set to now by default. Change it if you took the photo earlier.
+            </p>
+          </div>
+
+          <div className="lg:col-span-7 lg:col-start-6">
+            <input
+              id={timeInputId}
+              type="datetime-local"
+              value={takenAt}
+              onChange={(e) => {
+                setTakenAt(e.target.value);
+                setSubmitError(null);
+                setFieldErrors((prev) => ({ ...prev, takenAt: undefined }));
+              }}
+              required
+              className="field max-w-[360px]"
+            />
+            {fieldErrors.takenAt && (
+              <p
+                className="mt-2 text-[13.5px] font-bold text-alert"
+                role="alert"
+              >
+                {fieldErrors.takenAt}
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* 4. Note (optional) */}
+        <section className="grid gap-4 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-4">
             <label
               htmlFor={noteInputId}
-              className="flex items-center gap-2.5 text-lg font-bold"
+              className="block text-[18px] font-bold text-ink"
             >
-              <span className="step-number">4</span>
-              Note (optional)
+              4. Note (optional)
             </label>
-            <span className="text-xs text-muted">
-              {note.length} / {MAX_NOTE_LENGTH}
-            </span>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
+              Only reviewers see this. Never shown in public. Do not write
+              factory or person names.
+            </p>
           </div>
-          <p className="mt-1.5 text-sm text-muted">
-            Only reviewers see this. Never shown in public. Do not write factory
-            or person names.
-          </p>
-          <textarea
-            id={noteInputId}
-            rows={3}
-            maxLength={MAX_NOTE_LENGTH}
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value.slice(0, MAX_NOTE_LENGTH));
-              setSubmitError(null);
-            }}
-            placeholder="Example: Dark purple water near the bridge stairs."
-            className="field mt-3"
-          />
-        </div>
-      </section>
 
-      <section className="panel p-4 sm:p-5">
-        <h2 className="flex items-center gap-2.5 text-lg font-bold">
-          <span className="step-number">5</span>
-          Confirm
-        </h2>
-        <label
-          htmlFor={adultInputId}
-          className="mt-3 flex min-h-11 cursor-pointer items-start gap-3"
-        >
-          <input
-            id={adultInputId}
-            type="checkbox"
-            checked={isAdult}
-            onChange={(e) => {
-              setIsAdult(e.target.checked);
-              setSubmitError(null);
-            }}
-            className="h-6 w-6 shrink-0 accent-river"
-          />
-          <span className="text-ink">
-            <strong>I am 18 or older.</strong> I took this photo from a public
-            place and followed the safety rules above.
-          </span>
-        </label>
-      </section>
+          <div className="lg:col-span-7 lg:col-start-6">
+            <textarea
+              id={noteInputId}
+              rows={4}
+              maxLength={MAX_NOTE_LENGTH}
+              value={note}
+              onChange={(e) => {
+                setNote(e.target.value.slice(0, MAX_NOTE_LENGTH));
+                setSubmitError(null);
+                setFieldErrors((prev) => ({ ...prev, note: undefined }));
+              }}
+              placeholder="Example: Dark purple water near the bridge stairs."
+              className="field"
+            />
+            <p className="mt-1.5 text-[12.5px] text-muted">
+              {note.length} / {MAX_NOTE_LENGTH}
+            </p>
+            {fieldErrors.note && (
+              <p
+                className="mt-1.5 text-[13.5px] font-bold text-alert"
+                role="alert"
+              >
+                {fieldErrors.note}
+              </p>
+            )}
+          </div>
+        </section>
 
-      {submitError && (
-        <div
-          role="alert"
-          className="notice-alert"
-        >
-          {submitError}
-        </div>
-      )}
+        {/* 5. Confirm */}
+        <section className="grid gap-4 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-4">
+            <h2 className="text-[18px] font-bold text-ink">5. Confirm</h2>
+          </div>
 
-      <button
-        type="submit"
-        disabled={submitting || photoBusy}
-        className="btn btn-primary min-h-13 w-full text-base"
-      >
-        {submitting ? "Sending report..." : "Send report"}
-      </button>
-    </form>
+          <div className="lg:col-span-7 lg:col-start-6">
+            <label
+              htmlFor={adultInputId}
+              className="flex min-h-11 cursor-pointer items-start gap-3"
+            >
+              <input
+                id={adultInputId}
+                type="checkbox"
+                checked={isAdult}
+                onChange={(e) => {
+                  setIsAdult(e.target.checked);
+                  setSubmitError(null);
+                  setFieldErrors((prev) => ({ ...prev, isAdult: undefined }));
+                }}
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-field accent-ink"
+              />
+              <span className="text-[14.5px] leading-snug text-ink">
+                <strong>I am 18 or older.</strong> I took this photo from a
+                public place and followed the safety rules above.
+              </span>
+            </label>
+
+            {fieldErrors.isAdult && (
+              <p
+                className="mt-2 text-[13.5px] font-bold text-alert"
+                role="alert"
+              >
+                {fieldErrors.isAdult}
+              </p>
+            )}
+
+            {submitError && (
+              <div role="alert" className="notice-alert mt-4">
+                {submitError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || photoBusy}
+              className="btn btn-primary mt-6 w-full py-3.5 text-[15px]"
+            >
+              {submitting ? "Sending report..." : "Send report"}
+            </button>
+          </div>
+        </section>
+      </form>
+    </div>
   );
 }
